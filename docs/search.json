@@ -6,7 +6,7 @@
       "description": "Some additional details about the website",
       "author": [],
       "contents": "\n\n\n\n",
-      "last_modified": "2026-12-08T22:24:02+00:00"
+      "last_modified": "2026-12-08T23:20:56+00:00"
     },
     {
       "path": "index.html",
@@ -14,8 +14,8 @@
       "description": "Welcome to my amazing website. I hope you enjoy it! ⸜(｡˃ ᵕ ˂ )⸝♡\n",
       "author": [],
       "contents": "\nWelcome . ݁⋆ ۶ৎ ݁˖ . ݁\nHi! My name is Amelia. I am a student at Santa Barbara City College.\nI am interested in music, singing, psychology, art, and animals.\nA question I care about\nI am interested in how music can affect our emotions and mental health. Music is a big part of everyday life, so I think it is interesting to learn how it may relate to the way people feel.\nSomething I have learned with data\nI learned how to use data to find relationships between different variables. I also learned that just because two things are related does not necessarily mean that one causes the other.\n\n\n\n\n\n\n",
-      "last_modified": "2026-12-08T22:24:03+00:00"
+      "last_modified": "2026-12-08T23:20:57+00:00"
     }
   ],
-  "collections": []
+  "collections": ["posts/posts.json"]
 }

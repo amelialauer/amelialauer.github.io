@@ -1,0 +1,580 @@
+---
+title: "Does Listening to More Music Relate to Depression and Anxiety?"
+description: "Music-Listening Duration & Depression/Anxiety"
+author: "Amelia Lauer"
+output: distill::distill_article
+---
+
+```{r setup, echo=FALSE, warning=FALSE, message=FALSE}
+knitr::opts_chunk$set(warning = FALSE, message = FALSE, echo = TRUE)
+```
+
+### Introduction
+
+Music is a huge part of everyday life for many college students. People listen while studying, driving, working out, relaxing, or dealing with difficult emotions, which made me curious about whether the amount of time someone spends listening to music is actually related to their mental health. This question is important from a psychological perspective because music is often used to manage emotions and cope with stress, but the amount of time someone listens may not tell the whole story.
+
+My project looks at how listening to music relates to depression and anxiety in college students. My goal is to see if students who listen to more music have higher or lower depression and anxiety scores. I will also look at unhealthy music use to see how it relates to mental health. My research question is: Is daily music-listening duration related to depression and anxiety scores among college students?
+
+For my regression analysis, my outcome variable is the combined depression and anxiety score, and my main predictor is daily music-listening duration. The combined score gives me one overall measure of participants' depression and anxiety symptoms, while music-listening duration measures how many minutes participants listen to music per day.
+
+I will also use unhealthy music use, age, and gender as control variables. These variables will help me see whether the relationship between music-listening duration and depression and anxiety changes when other possible influences are taken into account.
+
+**My Hypothesis:** I hypothesize that college students who spend more time listening to music each day will have slightly higher depression and anxiety scores. For my model, I will also control for unhealthy music use, age, and gender. Controlling for these variables will help me see whether music-listening duration is still related to depression and anxiety when other factors that could possibly influence the relationship are taken into account.
+
+------------------------------------------------------------------------
+
+### Data & Participants
+
+My project uses a simulated music and mental health dataset provided for PSY150. The dataset was created to replicate patterns found in research about music and mental health, including Hides et al. (2019) and Gustavson et al. (2021).
+
+The dataset included 400 college-aged participants between 18 and 25 years old, with an average age of about 21 years. Of the 400 participants, 289 were women (72.25%), 92 were men (23%), and 19 identified as nonbinary or self-described (4.75%).
+
+My outcome variable was the combined depression and anxiety score, which gives one overall measure of depression and anxiety symptoms. My focal predictor was music-listening duration, measured as the number of minutes a participant listened to music per day. I also included unhealthy music use, age, and gender as control variables. Unhealthy music use represents patterns of using music in ways that may be less helpful for emotional well-being, while age was measured in years and gender was included as a categorical variable.
+
+
+------------------------------------------------------------------------
+
+### Data Setup
+
+```{r}
+
+
+library(tidyverse)
+library(janitor)
+library(gt)
+library(psych)
+library(sjPlot)
+library(corrplot)
+library(performance)
+library(see)
+
+source("../../load_plot_functions.R")
+
+```
+
+```{r}
+project_data <- read_csv(
+  "https://garberadamc.github.io/TOPICS_F26/data/music_mental_health_F26.csv"
+)
+```
+
+------------------------------------------------------------------------
+
+### Data Preparation
+
+#### Read in data 
+
+```{r}
+raw_data <- project_data
+```
+
+#### Prepare data
+
+```{r}
+
+music_data <- raw_data %>%
+  select(
+    music_listening_duration,
+    depression_and_anxiety,
+    depression_score,
+    anxiety_score,
+    unhealthy_music_use,
+    healthy_music_use,
+    age,
+    gender,
+    music_genre,
+    app_access
+  ) %>%
+  mutate(
+    gender = as.factor(gender),
+    music_genre = as.factor(music_genre),
+    app_access = as.factor(app_access)
+  )
+
+
+```
+
+### What the Data Looked Like
+
+Before running my regression models, I first looked at the overall patterns in the variables I planned to use. I looked at descriptive statistics and distributions to understand how the values were spread out, and then used scatterplots and correlations to see how the variables were related to each other. This helped me decide which variables made the most sense to include in my regression model.
+
+------------------------------------------------------------------------
+
+### Descriptive Statistics
+
+The descriptive statistics helped me get a general idea of the variables I planned to use before testing my hypothesis. Participants listened to music for an average of about 165 minutes per day, or almost 3 hours, with listening times ranging from about 4 to 347 minutes. The standard deviation was about 75 minutes, showing that there was a lot of variation in how long participants listened to music. The combined depression and anxiety score had an average of 12 and a median of 11.9. Unhealthy music use had a mean and median of 2.8, while the average age was 21.2 years. Overall, music-listening duration varied much more between participants, while the other continuous variables were more closely grouped around their averages.
+
+The distributions of my main variables were also fairly normal. Music-listening duration was pretty symmetrical, with a skew of 0.07, although the distribution was slightly flatter than a normal distribution. The combined depression and anxiety score was also symmetrical and close to a normal bell shaped distribution, with a mean of 12 and median of 11.9. Unhealthy music use had a mean and median of 2.8 and was also pretty symmetrical. Age was fairly symmetrical as well, with a mean of 21.2 and median of 21. There were ultimately no major problems with the distributions of the variables I planned to include in my model. 
+
+The combined depression and anxiety scores were mostly between about 9 and 15, while unhealthy music use scores were mostly between about 2 and 3.5. Participants were between about 18 and 25 years old, with most around 20 to 22. Overall, these variables had less variation than music-listening duration.
+
+The scatterplots and correlations showed that most of the relationships between my variables were weak. Music-listening duration had a very weak positive relationship with both depression and anxiety scores (r = 0.12 for both), meaning that participants who listened to more music tended to have slightly higher scores. Music-listening duration was also positively correlated with the combined depression and anxiety score (r = 0.13, p = .01), which supported the direction of my hypothesis. Unhealthy music use was related to both music-listening duration (r = 0.23, p < .001) and the combined depression and anxiety score (r = 0.18, p < .001), making it a possible confounding variable. Age had only a very weak negative relationship with depression and anxiety, and the average depression and anxiety scores were almost identical across gender groups.
+
+These findings helped me decide which variables to include in my regression model. I chose the combined depression and anxiety score as my outcome because depression and anxiety were strongly
+correlated with each other (r = 0.86, p < .001). Music-listening duration was my focal predictor
+because it was directly related to my hypothesis and showed a small positive relationship with
+mental health scores. I chose unhealthy music use as a control because it was related to both music-listening duration and depression and anxiety, meaning it could possibly influence their relationship. I also included age and gender as demographic controls, even though their relationships with depression and anxiety were very small.
+
+------------------------------------------------------------------------
+
+```{r}
+
+music_data %>%
+  summarise(
+    `Music Listening (min/day)` = sprintf("%.1f (%.1f), %.0f–%.0f",
+      mean(music_listening_duration), sd(music_listening_duration),
+      min(music_listening_duration), max(music_listening_duration)),
+    `Depression & Anxiety Score` = sprintf("%.1f (%.1f), %.1f–%.1f",
+      mean(depression_and_anxiety), sd(depression_and_anxiety),
+      min(depression_and_anxiety), max(depression_and_anxiety))
+  ) %>%
+  pivot_longer(everything(), names_to = "Variable", values_to = "Mean (SD), Range") %>%
+  gt()
+
+```
+
+*Table 1. Descriptive statistics for the main predictor and outcome variables.*
+
+The average amount of time participants spent listening to music was ≈ 165 minutes per day, which is ≈3 hours. The standard deviation was ≈ 75 minutes, which shows that the amount of time people spent listening to music varied greatly.
+
+The average depression score was 11.89, whereas the average anxiety score was 12.11. This shows that participants reported slightly more anxiety symptoms than depression symptoms, but the difference is very small. The combined average for depression and anxiety was 12.
+
+The amount of music participants listened to ranged from ≈4 to ≈ 347 minutes per day. The skew was 0.07, showing that the distribution was symmetrical. The kurtosis was -0.70, showing that the distribution was flatter than a normal distribution. Depression and anxiety scores were also strongly symmetrical, with a skew of 0.04 and kurtosis of 0.17.
+
+------------------------------------------------------------------------
+
+### Distributions of Main Variables
+
+```{r}
+
+hist_plot(
+  data = music_data,
+  binwidth=20,
+  x_var = music_listening_duration,
+  x_label = "Music Listening (Minutes Per Day)",
+  fill = "plum", color = "#C8A2E8",
+  break_min =0, break_max =360 , break_by = 20,
+  mean_line = TRUE, median_line = TRUE,
+  skew_value = TRUE, kurtosis_value = TRUE,
+  title   = "Daily Music Listening Duration")
+
+```
+
+*Figure 1. Daily music-listening duration was fairly symmetrical, with most participants listening for about 120 to 240 minutes per day.*
+
+This histogram shows that most participants listened to music for ≈ 120 to 240 minutes per day, and the highest frequency is ≈ 140 to 160 minutes. The median and mean are pretty close together, which means that the distribution is quite symmetrical. The skew was 0.07, which is very close to zero, meaning the distribution was pretty symmetrical. The kurtosis was -0.70, meaning the distribution was a little bit flatter than a normal bell shaped curve.
+
+```{r}
+
+hist_plot(
+  data = music_data,
+  binwidth=1,
+  x_var = depression_and_anxiety,
+  x_label = "Combined Depression & Anxiety Score",
+  fill = "#F7C6D0", color = "#F4B8C5",
+  break_min =0, break_max =24 , break_by = 2,
+  mean_line = TRUE, median_line = TRUE,
+  skew_value = TRUE, kurtosis_value = TRUE,
+  title   = "Distribution of Depression & Anxiety Scores"
+)
+
+```
+
+*Figure 2. Combined depression and anxiety scores were fairly symmetrical, with most participants scoring between about 9 and 15.*
+
+This histogram shows that most participants had combined depression and anxiety scores ≈ 9 to 15, with the highest frequency being ≈ 11 to 12. The mean was 12 and the median was 11.9, which are very close together. This shows that the distribution is symmetrical and has a bell shaped curve. The skew was 0.04, which means the scores were distributed evenly on both sides and the kurtosis was 0.17, which means the distribution was fairly close to a normal bell shaped distribution.
+
+```{r}
+
+hist_plot(
+  data = music_data,
+  binwidth=0.25,
+  x_var = unhealthy_music_use,
+  x_label = "Unhealthy Music Use Score",
+  fill = "#C5D8F7", color = "#9FC5E8",
+  break_min = 1,
+  break_max = 5,
+  break_by = 0.5,
+  mean_line = TRUE,
+  median_line = TRUE,
+  skew_value = TRUE,
+  kurtosis_value = TRUE,
+  title = "Distribution of Unhealthy Music Use"
+)
+```
+
+The histogram shows that most participants had unhealthy music use scores ≈ 2 to 3.5, with the highest frequency ≈ 2.5 to 3. The mean and median were both 2.8, showing that the distribution was pretty symmetrical. The skew was 0.09 and the kurtosis was -0.09, which shows that the distribution was close to a normal bell shaped distribution.
+
+------------------------------------------------------------------------
+
+Plot distribution of participant age with a histogram
+
+```{r}
+hist_plot(
+  data = music_data,
+  binwidth = 2,
+  x_var = age,
+  x_label = "Age",
+  fill = "#D8C5F2", color = "#C9B6F2",
+  mean_line = TRUE,
+  median_line = TRUE,
+  skew_value = TRUE,
+  kurtosis_value = TRUE,
+  title = "Distribution of Participant Age"
+)
+```
+
+The histogram shows that participants were between about 18 and 24 years old, with most participants around 20 to 22 years old. The mean age was 21.2 and the median was 21, which are very close together. The skew was 0.2, showing that the distribution was pretty symmetrical, and the kurtosis was -0.6, meaning the distribution was a little flatter than a normal bell shaped distribution.
+
+------------------------------------------------------------------------
+
+### Relationships Between Music Listening and Mental Health
+
+What is the relationship between music listening duration and combined depression/anxiety scores?
+
+```{r}
+scatter_plot(
+  data = music_data,
+  x_var = music_listening_duration,
+  x_label = "Music Listening (Minutes Per Day)",
+  y_var = depression_and_anxiety,
+  y_label = "Combined Depression & Anxiety Score",
+  point_color = "#A8C5A0",
+  corr_line = TRUE,
+  title = "Music Listening Duration & Depression/Anxiety"
+)
+```
+
+*Figure 3. Music-listening duration had a very weak positive relationship with combined depression and anxiety scores.*
+
+The scatterplot shows a very weak positive correlation (r = 0.13) between music-listening duration and the combined depression and anxiety score. The line slopes slightly upward, meaning that participants who listened to more music tended to have slightly higher depression and anxiety scores. However, the dots are very spread out, showing that the relationship was weak. This supports the direction of my hypothesis, although music-listening duration alone does not appear to have a strong relationship with depression and anxiety.
+
+------------------------------------------------------------------------
+
+What is the relationship between music listening duration and depression scores?
+
+```{r}
+scatter_plot(
+  data = music_data,
+  x_var = music_listening_duration,
+  x_label = "Music Listening (Minutes Per Day)",
+  y_var = depression_score,
+  y_label = "Depression Score",
+  point_color = "#A8C5A0",
+  corr_line = TRUE,
+  title   = "Music Listening Duration & Depression"
+)
+```
+
+The scatterplot shows a very weak positive correlation (r = 0.12) between music listening duration and depression scores. The line goes slightly upward, meaning people who listened to more music tended to have slightly higher depression scores. The dots are pretty spread out, so the relationship is very weak. This supports the direction of my hypothesis because higher music-listening duration was associated with slightly higher depression scores, although the relationship was very weak.
+
+------------------------------------------------------------------------
+
+What is the relationship between music listening duration and anxiety scores?
+```{r}
+scatter_plot(
+  data = music_data,
+  x_var = music_listening_duration,
+  x_label = "Music Listening (Minutes Per Day)",
+  y_var = anxiety_score,
+  y_label = "Anxiety Score",
+  point_color = "#F8E58C",
+  corr_line = TRUE,
+  title   = "Music Listening Duration & Anxiety"
+)
+```
+
+The scatter plot shows a very weak positive correlation (r = 0.12) between music listening duration and anxiety scores. The line goes slightly upward, meaning participants who listened to more music tended to have slightly higher anxiety scores. The dots are pretty spread out, so there isn't a strong relationship between the two variables, just like the depression score. This also supports the direction of my hypothesis, although the weak relationship indicates that music-listening duration alone does not explain much of the difference in anxiety scores.
+
+------------------------------------------------------------------------
+
+What is the relationship between age and depression/anxiety scores?
+
+```{r}
+scatter_plot(
+  data = music_data,
+  x_var = age,
+  x_label = "Age",
+  y_var = depression_and_anxiety,
+  y_label = "Combined Depression & Anxiety Score",
+  point_color = "#C9B6F2",
+  corr_line = TRUE,
+  title = "Age & Depression/Anxiety"
+)
+```
+
+The scatterplot shows a very weak negative correlation (r = -0.08) between age and depression/anxiety scores. The line slopes slightly downward, meaning that older participants tended to have slightly lower depression and anxiety scores. However, the dots are very spread out, so the relationship is very weak. This suggests that age may not have a strong relationship with depression and anxiety in this sample, but I will still include it as a control variable in my regression model.
+
+------------------------------------------------------------------------
+
+### Correlations Between Main Variables
+
+APA-Formatted Correlation Table
+
+```{r}
+
+corr_vars <- music_data %>%
+  select(
+    Duration = music_listening_duration,
+    Combined = depression_and_anxiety,
+    Depression = depression_score,
+    Anxiety = anxiety_score,
+    Unhealthy = unhealthy_music_use,
+    Age = age
+  )
+
+corr_vars %>%
+  tab_corr(
+    triangle = "lower",
+    digits = 2,
+    p.numeric = TRUE,
+    fade.ns = FALSE
+  )
+```
+
+------------------------------------------------------------------------
+
+The correlation table shows that music-listening duration had a very weak positive correlation with the combined depression and anxiety score (r = 0.13, p = .01). This supports the direction of my hypothesis, although the relationship was weak. Unhealthy music use had a weak positive correlation with both music-listening duration (r = 0.23, p < .001) and the combined depression and anxiety score (r = 0.18, p < .001). This implies that unhealthy music use could possibly influence the relationship between music listening and mental health, which is why I chose to include it as a control variable. Age had a very weak negative correlation with the combined depression and anxiety score (r = -0.08, p = .12) and music-listening duration (r = -0.04, p = .48), and neither relationship was significant. Depression and anxiety were also strongly correlated with each other (r = 0.86, p < .001), which supports using the combined depression and anxiety score as my outcome. 
+
+------------------------------------------------------------------------
+
+### Exploring Categorical Variables 
+
+How many participants were in each gender group?
+
+```{r}
+tabyl(music_data$gender)
+```
+
+Out of the 400 participants, 289 were women (72.25%), 92 were men (23%), and 19 identified as nonbinary/self-described (4.75%). Most participants were women, making up almost three-fourths of the sample.
+
+------------------------------------------------------------------------
+
+How many participants preferred each music genre?
+```{r}
+tabyl(music_data$music_genre)
+```
+
+Out of the 400 participants, pop/rock was the most common music genre at 30%, followed by other/mixed at 27.5% and hip-hop/R&B at 25.75%. Instrumental/classical was the least common with a percentage of 16.75%. The percentages were pretty close for the first three genres, but fewer participants listened to instrumental/classical music.
+
+------------------------------------------------------------------------
+
+### Plotting counts of a categorical variable with 2 or more levels using `bar_plot()`
+
+Plot the percentage of participants in each music genre
+```{r}
+
+bar_plot(
+  data = music_data,
+  x_var = music_genre,
+  x_label = "Music Genre",
+  title = "Music Genre Preferences Among Participants"
+) +
+  scale_fill_manual(values = c(
+    "#F7B8C8",
+    "#F6D98B",
+    "#B8E0D2",
+    "#C9B6F2"
+  ))
+
+```
+
+The bar plot shows that pop/rock was the most popular music genre at 30%, and other/mixed at 27.5% and hip hop/R&B at 25.8%. Instrumental/classical was the least popular at 16.8%. The first three genres were pretty close in popularity compared to instrumental/classical.
+
+------------------------------------------------------------------------
+
+### Looking at associations between a continuous var (Y) and categorical predictor (X)
+
+How do average depression scores differ by music genre?
+```{r}
+
+mean_diff_barplot(
+  data = music_data,
+  outcome = "depression_score",
+  group_var = "music_genre",
+  colors = c("#F7B8C8", "#F6D98B", "#B8E0D2", "#C9B6F2"),
+  title = "Average Depression Score by Music Genre"
+)
+
+```
+
+The graph shows that students who listen to pop/rock had the highest average depression score at 12.33. Students who listen to other/mixed music had the lowest at 11.68. The scores were pretty similar between all four music genres.
+
+How do average depression and anxiety scores differ by gender?
+
+```{r}
+
+mean_diff_barplot(
+  data = music_data,
+  outcome = "depression_and_anxiety",
+  group_var = "gender",
+  colors = c("#F7B8C8", "#B8E0D2", "#C9B6F2"),
+  title = "Average Depression & Anxiety Score by Gender"
+)
+
+```
+
+The graph shows that combined depression and anxiety scores were almost identical across gender groups. Men had an average score of 11.98, nonbinary/self-described participants had an average of 12.03, and women had an average of 12.00. The differences between the groups were extremely small, suggesting that gender did not have much of a relationship with depression and anxiety scores in this sample.
+
+------------------------------------------------------------------------
+
+### Hypothesis & Analysis Approach
+
+For my regression model, my outcome variable is the combined depression and anxiety score, and my main predictor is daily music-listening duration. I chose the combined score because depression and anxiety were strongly correlated with each other (r = 0.86), so the combined score gives me one overall measure of mental health symptoms. My hypothesis predicts that students who spend more time listening to music will have slightly higher depression and anxiety scores.
+
+I controlled for unhealthy music use, age, and gender. Unhealthy music use was related to both music-listening duration and depression and anxiety, so it could possibly influence the relationship between them. Age and gender showed very small differences in my exploratory analysis, but I still included them as demographic controls to see whether accounting for them changed the relationship between music-listening duration and depression and anxiety.
+
+I used a linear regression model because my outcome, the combined depression and anxiety score, is a continuous numerical variable. Linear regression allowed me to examine whether music-listening duration was related to depression and anxiety scores while holding unhealthy music use, age, and gender constant. In simpler terms, this helped me look at the relationship between music listening and mental health while accounting for the other factors included in my model.
+
+------------------------------------------------------------------------
+
+### Main Results
+
+```{r}
+m1 <- lm(
+  depression_and_anxiety ~ music_listening_duration,
+  data = music_data
+)
+
+summary(m1)
+```
+
+```{r}
+m2 <- lm(
+  depression_and_anxiety ~ music_listening_duration + unhealthy_music_use,
+  data = music_data
+)
+
+summary(m2)
+```
+
+```{r}
+m3 <- lm(
+  depression_and_anxiety ~ music_listening_duration + unhealthy_music_use + age,
+  data = music_data
+)
+
+summary(m3)
+```
+
+```{r}
+m4 <- lm(
+  depression_and_anxiety ~ music_listening_duration +
+    unhealthy_music_use +
+    age +
+    gender,
+  data = music_data
+)
+
+summary(m4)
+```
+
+```{r}
+tab_model(
+  m4,
+  show.se = TRUE,
+  show.ci = FALSE,
+  show.r2 = TRUE,
+  digits = 3,
+  dv.labels = "Final Model"
+)
+```
+
+*Table 2. Final regression model predicting combined depression and anxiety scores. Unhealthy music use was the only significant predictor in the final model.*
+
+------------------------------------------------------------------------
+
+### Regression Assumptions
+
+#### Normality of Residuals
+
+```{r}
+check_normality(m4)
+
+plot(check_normality(m4))
+```
+ 
+The residuals appear to be normally distributed (p = .609). Most of the points fall close to the line, with only small differences near the ends. Since the p-value is greater than .05 and the points mostly follow the line, the normality assumption appears to be met.
+
+------------------------------------------------------------------------
+
+#### Homoscedasticity
+
+
+```{r}
+check_heteroscedasticity(m4)
+
+plot(check_heteroscedasticity(m4))
+```
+
+The error variance appears to be homoscedastic (p = .746). The reference line stays fairly flat across the fitted values, meaning that the spread of the residuals is pretty consistent. Since the p-value is greater than .05 and there is no clear pattern of changing variance, the homoscedasticity assumption appears to be met.
+
+------------------------------------------------------------------------
+
+#### Linearity
+
+```{r}
+check_model(m4, check = "linearity")
+```
+
+The residuals are mostly scattered around zero, and the reference line stays fairly flat through most of the fitted values. There is a small curve near the ends, but there does not appear to be a strong pattern. The linearity assumption ultimately appears to be reasonably met.
+
+------------------------------------------------------------------------
+
+#### Overall Model Evaluation
+
+Overall, the regression model appears to be appropriate for this analysis. The residuals were normally distributed and the error variance was consistent across the fitted values. The linearity plot showed a small curve near the ends, but there was not a strong pattern and the assumption was still reasonably met. Since the three main regression assumptions were met or reasonably met, the results from the regression model appear to be trustworthy. However, the model still does not explain all of the differences in depression and anxiety scores, so the results should be interpreted carefully.
+
+------------------------------------------------------------------------
+
+### Making Sense of the Results
+
+#### Intercept
+
+In the final model, the intercept was 12.30. This represents the predicted depression and anxiety score when music-listening duration, unhealthy music use, and age are all zero for the reference gender group. However, this is not very meaningful in this study because an age of zero is not realistic for the participants in the dataset.
+
+------------------------------------------------------------------------
+
+#### Predictors
+
+For these results, I used a p-value below .05 as the cutoff for statistical significance, meaning there was enough evidence to consider the relationship statistically meaningful.
+
+In Model 1, music-listening duration had a small positive and statistically significant relationship with depression and anxiety scores (b = .004, p = .012). This means that as music-listening duration increased, depression and anxiety scores also increased slightly. However, after the control variables were added, the relationship became smaller and was no longer statistically significant in the final model (b = .003, p = .089). This means that music-listening duration was still related to slightly higher depression and anxiety scores, but there was not enough evidence to show that the relationship remained significant after accounting for the other variables.
+
+For a more meaningful comparison, an additional 60 minutes of music listening per day would correspond to only about a .18-point increase in the predicted depression and anxiety score in the final model. This is a very small difference, and the relationship was not statistically significant.
+
+Unhealthy music use had a positive and statistically significant relationship with depression and anxiety in the final model (b = .629, p = .001). This means that for every one-point increase in unhealthy music use, the predicted depression and anxiety score increased by about .63 points while holding the other variables constant. Age had a small negative relationship with depression and anxiety (b = -.125, p = .117), but this relationship was not statistically significant. Gender was also not statistically significant, meaning there was not enough evidence of meaningful differences in depression and anxiety scores between the gender groups after accounting for the other variables.
+
+------------------------------------------------------------------------
+
+#### Controls and Confounding
+
+Adding the control variables changed the relationship between music-listening duration and depression and anxiety. In Model 1, music-listening duration was statistically significant (b = .004, p = .012). After unhealthy music use was added in Model 2, the coefficient became smaller (b = .003) and was no longer statistically significant (p = .077). This suggests that unhealthy music use may explain part of the relationship that originally appeared between music-listening duration and depression and anxiety.
+
+Adding age and gender in Models 3 and 4 barely changed the coefficient for music-listening duration, which stayed around .003 and remained not statistically significant. This suggests that age and gender did not have much of an effect on the relationship. Overall, my hypothesis was supported in the first model because music-listening duration had a significant positive relationship with depression and anxiety, but it was not supported in the final model after the control variables were included.
+
+------------------------------------------------------------------------
+
+#### Reflection
+
+The results were partly what I expected because music-listening duration still had a positive relationship with depression and anxiety, which matched the direction of my hypothesis. But, I was surprised that the relationship was no longer statistically significant once unhealthy music use was included. This could mean that how students use music may be more important for mental health than simply how long they listen to music each day.
+
+The final model explained only around 4.7% of the differences in depression and anxiety scores. This means that most of the differences in mental health scores were related to other factors that were not included in my model. The results ultimately suggest that music-listening duration alone does not have a strong relationship with depression and anxiety when unhealthy music use, age, and gender are taken into account.
+
+------------------------------------------------------------------------
+
+### Interpretation, Implications, & Limitations
+
+Ultimately, the results did not fully support my original hypothesis. Although listening to more music was related to slightly higher depression and anxiety scores, this relationship was very small and was no longer statistically significant after the control variables were added. Unhealthy music use was the control variable that had the biggest effect on this relationship and was also significantly related to higher depression and anxiety scores. This could mean that how students use music may be more important for mental health than simply how long they listen to music each day.
+
+There are also some limitations to consider when interpreting these results. The data are correlational, so the results cannot show that listening to more music causes higher depression or anxiety. It is also possible that the relationship could work in the opposite direction. For example, students experiencing more depression or anxiety symptoms might choose to listen to music more often. The final model only explained about 4.7% of the differences in depression and anxiety scores, meaning there are many other factors related to mental health that were not included in this model.
+
+Future research could look more closely at why students listen to music instead of only measuring how long they listen. For example, researchers could examine whether students use music to cope with negative emotions, improve their mood, concentrate, or simply for entertainment. It could also be useful to examine other factors such as music genre, social support, stress, or other life circumstances that may be related to depression and anxiety.
+
+------------------------------------------------------------------------
+
+### Conclusion & Take-Home Message
+
+Listening to music for longer periods of time did not significantly predict higher depression and anxiety scores after unhealthy music use, age, and gender were taken into account. Instead, unhealthy music use appeared to be more important in the final model. Overall, these findings suggest that when looking at music and mental health, how a person uses music may matter more than simply how many minutes they spend listening to it.
+
+------------------------------------------------------------------------

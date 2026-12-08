@@ -3,6 +3,7 @@ title: "Amelia L."
 description: |
   Welcome to my amazing website. I hope you enjoy it! ⸜(｡˃ ᵕ ˂ )⸝♡
 site: distill::distill_website
+listing: posts
 ---
 
 ```{r setup, include=FALSE}
